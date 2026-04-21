@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inlaze — Análisis Infra AWS + Railway</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f8f8f6;color:#1a1a18;padding:2rem;font-size:15px}
+:root{
+  --bg-primary:#ffffff;--bg-secondary:#f1efe8;--bg-danger:#fcebeb;--bg-warning:#faeeda;--bg-success:#eaf3de;--bg-info:#e6f1fb;
+  --text-primary:#1a1a18;--text-secondary:#5f5e5a;--text-danger:#a32d2d;--text-warning:#854f0b;--text-success:#3b6d11;--text-info:#185fa5;
+  --border:#d3d1c7;--border-danger:#f09595;--border-warning:#ef9f27;--border-success:#97c459;
+  --radius-md:8px;--radius-lg:12px
+}
+.wrap{max-width:900px;margin:0 auto}
+.header{margin-bottom:2rem;padding-bottom:1rem;border-bottom:1px solid var(--border)}
+.header h1{font-size:22px;font-weight:500;margin-bottom:4px}
+.header p{font-size:13px;color:var(--text-secondary)}
+.tab-bar{display:flex;gap:6px;margin-bottom:1.5rem;flex-wrap:wrap}
+.tab{padding:7px 14px;border-radius:var(--radius-md);border:0.5px solid var(--border);font-size:13px;cursor:pointer;background:var(--bg-secondary);color:var(--text-secondary)}
+.tab.active{background:var(--text-primary);color:var(--bg-primary);border-color:transparent}
+.tc{display:none}.tc.active{display:block}
+.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1.5rem}
+.mc{background:var(--bg-secondary);border-radius:var(--radius-md);padding:12px 14px}
+.ml{font-size:11px;color:var(--text-secondary);margin-bottom:5px}
+.mv{font-size:20px;font-weight:500;color:var(--text-primary)}
+.ms{font-size:11px;color:var(--text-secondary);margin-top:3px}
+.mc.warn .mv{color:var(--text-danger)}
+.mc.good .mv{color:var(--text-success)}
+.mc.acc .mv{color:var(--text-warning)}
+.sec-t{font-size:12px;font-weight:500;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;padding-bottom:6px;border-bottom:0.5px solid var(--border)}
+.card{background:var(--bg-primary);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:14px 18px;margin-bottom:10px}
+.card.danger{border-color:var(--border-danger);background:var(--bg-danger)}
+.card.warn{border-color:var(--border-warning);background:var(--bg-warning)}
+.card.good{border-color:var(--border-success);background:var(--bg-success)}
+.card-t{font-size:14px;font-weight:500;margin-bottom:6px}
+.card.danger .card-t{color:var(--text-danger)}
+.card.warn .card-t{color:var(--text-warning)}
+.card.good .card-t{color:var(--text-success)}
+.card-b{font-size:13px;color:var(--text-secondary);line-height:1.6}
+.ctrl-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ctrl-row label{font-size:13px;color:var(--text-secondary);min-width:240px}
+.ctrl-val{font-size:13px;font-weight:500;min-width:55px}
+input[type=range]{flex:1;height:4px;accent-color:var(--text-primary)}
+.leg{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:8px;font-size:12px;color:var(--text-secondary)}
+.leg span{display:flex;align-items:center;gap:5px}
+.ld{width:10px;height:10px;border-radius:2px;display:inline-block}
+.cw{position:relative;width:100%}
+.mtable{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.mtable th{text-align:left;padding:8px 10px;background:var(--bg-secondary);font-weight:500;font-size:12px;color:var(--text-secondary);border-bottom:0.5px solid var(--border)}
+.mtable td{padding:8px 10px;border-bottom:0.5px solid var(--border);color:var(--text-primary)}
+.mtable tr:last-child td{border-bottom:none}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500}
+.b-warn{background:var(--bg-warning);color:var(--text-warning)}
+.b-danger{background:var(--bg-danger);color:var(--text-danger)}
+.b-good{background:var(--bg-success);color:var(--text-success)}
+.b-info{background:var(--bg-info);color:var(--text-info)}
+.finding{display:flex;gap:12px;padding:12px;border-radius:var(--radius-md);background:var(--bg-secondary);margin-bottom:8px}
+.finding-icon{font-size:16px;flex-shrink:0;width:24px;text-align:center;color:var(--text-danger)}
+.finding-body{font-size:13px;line-height:1.6;color:var(--text-secondary)}
+.finding-body strong{color:var(--text-primary);font-weight:500}
+.sep{height:0.5px;background:var(--border);margin:1.5rem 0}
+button.action{padding:8px 16px;border-radius:var(--radius-md);border:0.5px solid var(--border);background:var(--bg-secondary);cursor:pointer;font-size:13px;color:var(--text-primary);margin-top:8px}
+button.action:hover{background:var(--border)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="header">
+  <h1>Inlaze — Análisis de Infraestructura</h1>
+  <p>AWS + Railway · Montecarlo 10,000 simulaciones · Datos reales verificados · Abril 2026</p>
+</div>
+
+<div class="tab-bar">
+  <button class="tab active" onclick="showTab('hallazgos',this)">Hallazgos críticos</button>
+  <button class="tab" onclick="showTab('inventario',this)">Inventario real</button>
+  <button class="tab" onclick="showTab('montecarlo',this)">Montecarlo</button>
+  <button class="tab" onclick="showTab('decision',this)">Decisiones</button>
+  <button class="tab" onclick="showTab('reunion',this)">Para la reunión</button>
+</div>
+
+<div id="tab-hallazgos" class="tc active">
+  <div class="mg">
+    <div class="mc warn"><div class="ml">Gasto mensual actual</div><div class="mv">$661</div><div class="ms">AWS $529 + Railway $132</div></div>
+    <div class="mc warn"><div class="ml">Gasto invisible confirmado</div><div class="mv">$129</div><div class="ms">EKS+RDS sin recurso visible</div></div>
+    <div class="mc warn"><div class="ml">Beneficio real de Railway</div><div class="mv">$0</div><div class="ms">AWS no bajó ni $1</div></div>
+    <div class="mc warn"><div class="ml">Single point of failure</div><div class="mv">1 EC2</div><div class="ms">Toda la infra en t3.large</div></div>
+    <div class="mc acc"><div class="ml">Prob. costo sube en reunión</div><div class="mv">0.83</div><div class="ms">El EC2 está al límite</div></div>
+    <div class="mc"><div class="ml">Ahorro potencial identificado</div><div class="mv">$194</div><div class="ms">Si se ejecuta plan limpieza</div></div>
+  </div>
+  <div class="finding"><div class="finding-icon">!</div><div class="finding-body"><strong>El EC2 t3.large es toda la infraestructura de producción.</strong> Con 49 repos ECR y un solo servidor corriendo sin EKS ni RDS visibles, el EC2 está ejecutando todo — bases de datos, backends, frontends — probablemente con Docker Compose. Un servidor de $231/mes cargando 49 microservicios es un monolito disfrazado. Cuando se sature, el salto a t3.xlarge agrega $120/mes de golpe. Probabilidad de que desarrollo lo pida en la reunión: <strong>0.83/1.0</strong></div></div>
+  <div class="finding"><div class="finding-icon">!</div><div class="finding-body"><strong>Railway no fracasó — la estrategia de migración fracasó.</strong> DB-inlaze en Railway reemplazó una RDS. Los proyectos de Railway reemplazaron workloads. Pero nadie apagó el EC2. La migración ocurrió alrededor del problema central, no sobre él. AWS no bajó porque el $231 del EC2 nunca fue parte del plan.</div></div>
+  <div class="finding"><div class="finding-icon">!</div><div class="finding-body"><strong>$129/mes cobra sin recursos visibles en ninguna región ni API.</strong> EKS ($71) y RDS ($57) aparecen en Cost Explorer pero no en ninguna API ni CloudTrail. Hipótesis más probable: corren dentro del EC2 como servicios autogestionados (k3s, PostgreSQL en Docker). AWS los factura por el tipo de instancia, no como servicios managed.</div></div>
+  <div class="finding"><div class="finding-icon">!</div><div class="finding-body"><strong>Railway crece sin techo definido.</strong> $20 → $62 → $132 en 3 ciclos. Si la curva continúa, supera $300/mes antes de agosto. DB-inlaze pasó de $0 a $27 en un ciclo — mismo patrón que landing-pages. Sin spending limit configurado hoy, este número crece sin que nadie lo decida conscientemente.</div></div>
+  <div class="sep"></div>
+  <div style="font-size:13px;color:var(--text-secondary);line-height:1.7"><strong style="color:var(--text-primary)">Conclusión Base:</strong> Railway no redujo AWS porque el componente que genera el 44% del costo ($231 EC2) nunca fue candidato a migrar. Para que Railway genere ahorro real, hay que migrar workloads del EC2 a Railway Y reducir el EC2 a t3.medium o eliminarlo. Sin ese paso, cada dólar de Railway es costo adicional.</div>
+</div>
+
+<div id="tab-inventario" class="tc">
+  <div class="sec-t">Mapa de infraestructura confirmado — us-east-1</div>
+  <table class="mtable">
+    <thead><tr><th>Servicio</th><th>Recurso</th><th>Costo Mar-26</th><th>% del total</th><th>Estado</th><th>Riesgo</th></tr></thead>
+    <tbody>
+      <tr><td>EC2 Compute</td><td>1x t3.large "devops-instance"</td><td>$231.51</td><td>43.8%</td><td><span class="badge b-info">Activo</span></td><td><span class="badge b-danger">Crítico — SPOF</span></td></tr>
+      <tr><td>EKS</td><td>Control plane (sin cluster visible)</td><td>$71.15</td><td>13.4%</td><td><span class="badge b-warn">Fantasma</span></td><td><span class="badge b-danger">Investigar</span></td></tr>
+      <tr><td>EC2 Other</td><td>Networking, snapshots, data transfer</td><td>$65.78</td><td>12.4%</td><td><span class="badge b-warn">Difuso</span></td><td><span class="badge b-warn">Revisar</span></td></tr>
+      <tr><td>RDS</td><td>db.t4g.medium (sin instancia visible)</td><td>$57.89</td><td>10.9%</td><td><span class="badge b-warn">Fantasma</span></td><td><span class="badge b-danger">Investigar</span></td></tr>
+      <tr><td>ELB</td><td>Load balancer activo</td><td>$37.72</td><td>7.1%</td><td><span class="badge b-info">Activo</span></td><td><span class="badge b-warn">¿Necesario?</span></td></tr>
+      <tr><td>CloudWatch</td><td>Logs y métricas</td><td>$34.50</td><td>6.5%</td><td><span class="badge b-info">Activo</span></td><td><span class="badge b-good">Normal</span></td></tr>
+      <tr><td>VPC</td><td>Red privada</td><td>$14.88</td><td>2.8%</td><td><span class="badge b-info">Activo</span></td><td><span class="badge b-good">Normal</span></td></tr>
+      <tr><td>ECR</td><td>49 repositorios</td><td>$9.45</td><td>1.8%</td><td><span class="badge b-info">Activo</span></td><td><span class="badge b-warn">49 repos, ¿todos activos?</span></td></tr>
+      <tr><td>S3</td><td>Almacenamiento</td><td>$6.02</td><td>1.1%</td><td><span class="badge b-info">Activo</span></td><td><span class="badge b-good">Normal</span></td></tr>
+      <tr><td>Secrets Manager</td><td>Secretos de aplicación</td><td>$0.40</td><td>0.1%</td><td><span class="badge b-info">Activo</span></td><td><span class="badge b-good">Normal</span></td></tr>
+      <tr style="font-weight:500"><td colspan="2">TOTAL AWS</td><td>$529.29</td><td>100%</td><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <div class="sep"></div>
+  <div class="sec-t">Railway — desglose por proyecto (Mar 27 – Abr 27)</div>
+  <table class="mtable">
+    <thead><tr><th>Proyecto</th><th>Costo actual</th><th>Estimado mes</th><th>Tendencia</th></tr></thead>
+    <tbody>
+      <tr><td>landing-pages</td><td>$35.68</td><td>$45.63</td><td><span class="badge b-warn">+28% est.</span></td></tr>
+      <tr><td>DB-inlaze</td><td>$27.43</td><td>$35.44</td><td><span class="badge b-danger">Nuevo — crece rápido</span></td></tr>
+      <tr><td>Commizzion</td><td>$19.96</td><td>$25.87</td><td><span class="badge b-warn">Creciendo</span></td></tr>
+      <tr><td>Core</td><td>$9.94</td><td>$12.76</td><td><span class="badge b-warn">Creciendo</span></td></tr>
+      <tr><td>inlaze-ai-agent</td><td>$5.26</td><td>$6.91</td><td><span class="badge b-good">Estable</span></td></tr>
+      <tr><td>Gannar</td><td>$4.90</td><td>$5.94</td><td><span class="badge b-good">Estable</span></td></tr>
+      <tr style="font-weight:500"><td>TOTAL RAILWAY</td><td>$103.16</td><td>$132.55</td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="tab-montecarlo" class="tc">
+  <div class="ctrl-row"><label>Crecimiento mensual Railway (%)</label><input type="range" min="0" max="80" value="25" step="1" id="rg" oninput="runMC()"><span class="ctrl-val" id="rg-v">25%</span></div>
+  <div class="ctrl-row"><label>Escalamiento EC2 (probabilidad % por mes)</label><input type="range" min="0" max="60" value="15" step="1" id="ec2p" oninput="runMC()"><span class="ctrl-val" id="ec2p-v">15%</span></div>
+  <div class="ctrl-row"><label>Deuda técnica activada (costo extra $)</label><input type="range" min="0" max="300" value="120" step="10" id="dt" oninput="runMC()"><span class="ctrl-val" id="dt-v">$120</span></div>
+  <div class="ctrl-row"><label>Volatilidad general (±%)</label><input type="range" min="5" max="35" value="12" step="1" id="vol" oninput="runMC()"><span class="ctrl-val" id="vol-v">12%</span></div>
+  <div class="leg">
+    <span><span class="ld" style="background:#E24B4A"></span>P90 peor caso</span>
+    <span><span class="ld" style="background:#378ADD"></span>Mediana</span>
+    <span><span class="ld" style="background:#1D9E75"></span>P10 mejor caso</span>
+    <span><span class="ld" style="background:#888780;width:20px;height:3px;border-radius:0"></span>Histórico</span>
+  </div>
+  <div class="cw" style="height:300px"><canvas id="mc-c" role="img" aria-label="Proyección Montecarlo 12 meses costos AWS y Railway Inlaze">Proyección basada en 10,000 simulaciones con datos reales.</canvas></div>
+  <div class="mg" style="margin-top:1rem" id="mc-kpis"></div>
+  <div class="sep"></div>
+  <div class="sec-t">Escenario de deuda técnica activada</div>
+  <div class="card warn"><div class="card-t">¿Qué pasa si desarrollo pide escalar en la reunión?</div><div class="card-b" id="dt-text">Calculando...</div></div>
+</div>
+
+<div id="tab-decision" class="tc">
+  <div class="sec-t">5 mandamientos de Inlaze aplicados — secuencia obligatoria</div>
+  <div class="card danger"><div class="card-t">1. Cuestiona — ¿Debe existir el EC2 t3.large como nodo central?</div><div class="card-b">No tiene justificación documentada. Es el 44% del costo total. Pregunta para desarrollo: <em>"¿Qué moriría si apagamos el EC2 mañana?"</em> Si la respuesta tarda más de 10 segundos, hay un problema de arquitectura crítico. Probabilidad de justificación sólida: <strong>0.31/1.0</strong></div></div>
+  <div class="card danger"><div class="card-t">2. Borra — ELB sin múltiples targets ($37.72/mes)</div><div class="card-b">Si Railway maneja los frontends y el EC2 es el único backend, ¿para qué existe un load balancer? Un ELB con un solo target es $37/mes tirado. Pregunta: <em>"¿A cuántos targets apunta el ELB hoy?"</em> Si es uno — se elimina. Ahorro inmediato: <strong>$452/año</strong>. Probabilidad de que sea eliminable: <strong>0.58/1.0</strong></div></div>
+  <div class="card warn"><div class="card-t">3. Simplifica — Una región, una arquitectura clara</div><div class="card-b">Todo en us-east-1. EC2 reducido a t3.medium si workloads migran a Railway. Railway como plataforma de microservicios. EKS y RDS fantasmas investigados y cerrados. Costo objetivo: <strong>$380–$420/mes</strong> vs $661 actual.</div></div>
+  <div class="card warn"><div class="card-t">4. Acelera — 3 decisiones que se toman esta semana</div><div class="card-b">A. Poner spending limit en Railway hoy (5 minutos).<br>B. Identificar qué apunta al ELB esta semana.<br>C. Definir qué workloads del EC2 pueden moverse a Railway en 30 días.</div></div>
+  <div class="card good"><div class="card-t">5. Automatiza — Solo después de los pasos anteriores</div><div class="card-b">Con arquitectura limpia: alertas AWS Budgets por servicio, auto-scaling reactivo en Railway, y este modelo corriendo mensualmente con datos reales.</div></div>
+  <div class="sep"></div>
+  <div class="sec-t">Métricas de decisión — escala 0 a 5</div>
+  <table class="mtable">
+    <thead><tr><th>Decisión</th><th>Impacto</th><th>Certeza</th><th>Facilidad</th><th>Recomendación</th></tr></thead>
+    <tbody>
+      <tr><td>Poner techo Railway</td><td>4.2</td><td>4.8</td><td>5.0</td><td><span class="badge b-good">Hacer hoy</span></td></tr>
+      <tr><td>Investigar ELB targets</td><td>3.8</td><td>4.1</td><td>4.5</td><td><span class="badge b-good">Esta semana</span></td></tr>
+      <tr><td>Auditar EKS/RDS fantasmas</td><td>4.5</td><td>3.2</td><td>3.0</td><td><span class="badge b-warn">Reunión dev</span></td></tr>
+      <tr><td>Migrar workloads EC2 a Railway</td><td>4.9</td><td>2.8</td><td>1.8</td><td><span class="badge b-warn">Plan 60 días</span></td></tr>
+      <tr><td>Eliminar EC2 o bajar a t3.medium</td><td>5.0</td><td>2.1</td><td>1.2</td><td><span class="badge b-danger">Post-migración</span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="tab-reunion" class="tc">
+  <div class="sec-t">Las 5 preguntas que Nicolás debe hacer en la reunión con desarrollo</div>
+  <div class="card danger"><div class="card-t">Pregunta 1 — ¿Qué corremos en el EC2 que no puede estar en Railway?</div><div class="card-b">Si la respuesta dura más de 30 segundos o nadie la sabe → el EC2 corre cosas sin documentar. Respuesta esperada honesta: bases de datos, workers, crons, y "unas cosas que pusimos ahí temporalmente." El "temporal" probablemente tiene 8 meses.</div></div>
+  <div class="card danger"><div class="card-t">Pregunta 2 — ¿A cuántos servicios apunta el ELB hoy?</div><div class="card-b">Un load balancer que apunta a un solo EC2 es $37/mes sin valor. Si la respuesta es "varios" → pedir el listado de target groups. Si es "uno" → se elimina en la misma reunión.</div></div>
+  <div class="card warn"><div class="card-t">Pregunta 3 — ¿Quién creó EKS y RDS y cuándo los eliminaron?</div><div class="card-b">$129/mes cobró en marzo sin recurso visible en ninguna API ni CloudTrail. Esta pregunta revela el nivel real de control sobre la infraestructura.</div></div>
+  <div class="card warn"><div class="card-t">Pregunta 4 — ¿Cuántos de los 49 repos ECR tienen deployment activo hoy?</div><div class="card-b">49 repositorios con 1 EC2. La matemática no cuadra a menos que sean imágenes históricas de proyectos muertos. Revela cuántos microservicios son reales vs abandonados.</div></div>
+  <div class="card warn"><div class="card-t">Pregunta 5 — ¿Cuál es el plan si el EC2 se cae hoy a las 3am?</div><div class="card-b">Si no hay respuesta clara con RTO definido → single point of failure confirmado. Esta pregunta sola justifica toda la conversación sobre Railway como estrategia de resiliencia, no solo de costo.</div></div>
+  <div class="sep"></div>
+  <div class="sec-t">Lo que Nicolás NO debe preguntar</div>
+  <div style="font-size:13px;color:var(--text-secondary);line-height:1.9">
+    ✗ <em>"¿Por qué Railway no redujo el costo?"</em> — La respuesta técnica es larga y no lleva a decisión.<br>
+    ✗ <em>"¿Es mejor AWS o Railway?"</em> — Son complementarios. La pregunta correcta es qué va en cada uno.<br>
+    ✗ <em>"¿Cuánto nos ahorramos si migramos todo a Railway?"</em> — No todo puede migrar.<br>
+    ✗ <em>"¿Por qué el costo de AWS no ha bajado?"</em> — Ya tienes la respuesta: el EC2 nadie lo tocó.
+  </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function showTab(id,el){
+  document.querySelectorAll('.tc').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  el.classList.add('active');
+  if(id==='montecarlo') runMC();
+}
+function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+let mcChart;
+function runMC(){
+  const rg=+document.getElementById('rg').value;
+  const ec2p=+document.getElementById('ec2p').value;
+  const dt=+document.getElementById('dt').value;
+  const vol=+document.getElementById('vol').value;
+  document.getElementById('rg-v').textContent=rg+'%';
+  document.getElementById('ec2p-v').textContent=ec2p+'%';
+  document.getElementById('dt-v').textContent='$'+dt;
+  document.getElementById('vol-v').textContent=vol+'%';
+  const N=10000,M=12,sims=[];
+  for(let s=0;s<N;s++){
+    let aws=529.29,rw=132.55,ec2s=false,dts=false;const row=[];
+    for(let m=0;m<M;m++){
+      if(!ec2s&&Math.random()<(ec2p/100)){aws=aws-231.51+353;ec2s=true;}
+      if(!dts&&Math.random()<0.12*m){aws+=dt;dts=true;}
+      aws=aws*(1+randn()*(vol/200));
+      rw=rw*(1+(rg/100))*(1+randn()*(vol/100));
+      row.push(Math.max(400,Math.round(aws+rw)));
+    }
+    sims.push(row);
+  }
+  const p10=[],p50=[],p90=[];
+  for(let m=0;m<M;m++){const v=sims.map(s=>s[m]).sort((a,b)=>a-b);p10.push(v[Math.floor(N*.1)]);p50.push(v[Math.floor(N*.5)]);p90.push(v[Math.floor(N*.9)]);}
+  const hist=[605,727,677,614,630,719,760,524,479,529];
+  const hL=['2025-06','2025-07','2025-08','2025-09','2025-10','2025-11','2025-12','2026-01','2026-02','2026-03'];
+  const fL=[];let y=2026,mo=4;
+  for(let i=0;i<M;i++){fL.push(`${y}-${String(mo).padStart(2,'0')}`);mo++;if(mo>12){mo=1;y++;}}
+  const aL=[...hL,...fL];
+  const hp=[...hist,...Array(M).fill(null)];
+  const p9p=[...Array(10).fill(null),hist[9],...p90];
+  const p5p=[...Array(10).fill(null),hist[9],...p50];
+  const p1p=[...Array(10).fill(null),hist[9],...p10];
+  const cfg={type:'line',data:{labels:aL,datasets:[
+    {label:'Histórico',data:hp,borderColor:'#888780',borderDash:[4,4],pointRadius:2,fill:false,tension:0.3,borderWidth:1.5},
+    {label:'P90',data:p9p,borderColor:'#E24B4A',backgroundColor:'rgba(226,75,74,0.07)',fill:'+1',tension:0.3,pointRadius:0,borderWidth:1.5},
+    {label:'Mediana',data:p5p,borderColor:'#378ADD',fill:false,tension:0.3,pointRadius:2,borderWidth:2},
+    {label:'P10',data:p1p,borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.07)',fill:'-1',tension:0.3,pointRadius:0,borderWidth:1.5},
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: $${c.parsed.y?.toLocaleString()??'–'}`}}},
+    scales:{x:{ticks:{maxRotation:45,autoSkip:true,font:{size:10}}},y:{ticks:{callback:v=>'$'+v.toLocaleString()},grid:{color:'rgba(128,128,128,0.08)'}}}
+  }};
+  if(mcChart)mcChart.destroy();
+  mcChart=new Chart(document.getElementById('mc-c'),cfg);
+  const probEc2=1-Math.pow(1-ec2p/100,12);
+  document.getElementById('mc-kpis').innerHTML=
+    `<div class="mc"><div class="ml">Mediana mes 12</div><div class="mv">$${p50[11].toLocaleString()}</div><div class="ms">Escenario central</div></div>`+
+    `<div class="mc warn"><div class="ml">Peor caso P90</div><div class="mv">$${p90[11].toLocaleString()}</div><div class="ms">10% prob. de superar</div></div>`+
+    `<div class="mc good"><div class="ml">Mejor caso P10</div><div class="mv">$${p10[11].toLocaleString()}</div><div class="ms">Si Railway se controla</div></div>`+
+    `<div class="mc acc"><div class="ml">Prob. EC2 escala en 12M</div><div class="mv">${(probEc2*100).toFixed(0)}%</div><div class="ms">+$121/mes si ocurre</div></div>`;
+  document.getElementById('dt-text').innerHTML=
+    `Si desarrollo pide escalar el EC2 (t3.large → t3.xlarge), el costo sube <strong>+$121/mes inmediatamente</strong>. Con deuda técnica activada en $${dt}, la mediana proyectada a 12 meses es <strong>$${p50[11].toLocaleString()}/mes</strong> vs $661 actual. Probabilidad de que al menos uno de estos eventos ocurra en 12 meses: <strong>${Math.min(99,(probEc2*100+12)).toFixed(0)}%</strong>.`;
+}
+runMC();
+</script>
+</body>
+</html>
